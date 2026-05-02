@@ -1,4 +1,4 @@
-﻿<!DOCTYPE html>
+<!DOCTYPE html>
 <html lang="en">
 <head>
   <meta charset="UTF-8">
@@ -1311,12 +1311,10 @@
 <body>
   <div class="app-toolbar">
     <button type="button" id="addRowBtn">Add Row</button>
-    <button type="button" class="secondary" id="oldBillBtn">Add Old Bill</button>
 	    <button type="button" class="secondary" id="textBillBtn">Add Bill in Text</button>
-	    <input type="file" id="oldBillInput" accept="application/pdf,.pdf" hidden>
 		    <button type="button" class="secondary" id="printBtn">Print</button>
 		    <button type="button" class="secondary" id="refreshBtn">Refresh</button>
-		    <button type="button" id="shareBtn">Share Invoice</button>
+		    <button type="button" id="shareBtn">SRI MAHA LAKSHMI ENTERPRISES</button>
 	    <span id="shareStatus" class="share-status" aria-live="polite"></span>
     <label class="muted-note" for="gstType">GST Type</label>
     <select id="gstType" class="toolbar-input">
@@ -2851,8 +2849,6 @@ Previous Balance: 0`;
 
 	    document.getElementById('addRowBtn').addEventListener('click', () => addRow());
 	    document.getElementById('refreshBtn').addEventListener('click', () => location.reload());
-	    oldBillBtn.addEventListener('click', () => oldBillInput.click());
-    oldBillInput.addEventListener('change', (event) => importOldBill(event.target.files[0]));
     textBillBtn.addEventListener('click', openTextBillModal);
     demoTextBtn?.addEventListener('click', copyDemoTextInput);
     extractTextBtn.addEventListener('click', extractBillTextToForm);
