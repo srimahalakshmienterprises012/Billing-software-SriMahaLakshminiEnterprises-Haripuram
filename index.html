@@ -249,6 +249,25 @@
       display: none;
     }
 
+    #invoice.pdf-mode .pdf-page-watermarks {
+      position: absolute;
+      inset: 0;
+      z-index: 0;
+      pointer-events: none;
+      overflow: hidden;
+    }
+
+    #invoice.pdf-mode .pdf-page-watermark {
+      position: absolute;
+      left: 0;
+      right: 0;
+      background-image: var(--watermark-logo);
+      background-repeat: no-repeat;
+      background-position: center center;
+      background-size: 430px auto;
+      opacity: .055;
+    }
+
     #invoice.pdf-mode {
       min-height: auto;
       margin: 0;
@@ -263,10 +282,16 @@
     }
 
     .invoice-title {
+      display: block;
+      width: 100%;
       margin: 0 0 12px;
+      padding: 0;
+      border: 0;
+      background: transparent;
       text-align: center;
       font-size: 22px;
       font-weight: 800;
+      line-height: 1.2;
       color: var(--ink);
     }
 
@@ -1325,7 +1350,7 @@
 
   <main class="invoice-shell">
     <section id="invoice">
-      <h1 class="invoice-title">Tax Invoice</h1>
+      <input id="invoiceTitle" class="invoice-title" type="text" value="Tax Invoice" aria-label="Invoice title" spellcheck="false">
 
       <div class="box header-box">
         <div class="logo-cell">
@@ -1789,6 +1814,63 @@ Previous Balance: 0`;
 	      });
 	    }
 
+	    const PDF_PAGE_MARGIN_MM = 6;
+	    const PDF_PAGE_WIDTH_MM = 210;
+	    const PDF_PAGE_HEIGHT_MM = 297;
+
+	    function syncFormValuesToClone(sourceRoot, cloneRoot) {
+	      const sourceFields = sourceRoot.querySelectorAll('input, textarea, select');
+	      const cloneFields = cloneRoot.querySelectorAll('input, textarea, select');
+	      sourceFields.forEach((sourceField, index) => {
+	        const cloneField = cloneFields[index];
+	        if (!cloneField) return;
+	        if (sourceField.tagName === 'SELECT') {
+	          cloneField.value = sourceField.value;
+	          [...cloneField.options].forEach(option => {
+	            option.selected = option.value === sourceField.value;
+	          });
+	          return;
+	        }
+	        if (sourceField.type === 'checkbox' || sourceField.type === 'radio') {
+	          cloneField.checked = sourceField.checked;
+	          return;
+	        }
+	        cloneField.value = sourceField.value;
+	        if (sourceField.tagName === 'TEXTAREA') {
+	          cloneField.textContent = sourceField.value;
+	        }
+	      });
+	    }
+
+	    function addPdfPageWatermarks(root) {
+	      const existing = root.querySelector('.pdf-page-watermarks');
+	      if (existing) existing.remove();
+	      root.classList.add('pdf-canvas-watermark');
+
+	      const pageLayer = document.createElement('div');
+	      pageLayer.className = 'pdf-page-watermarks';
+	      const printableWidthMm = PDF_PAGE_WIDTH_MM - (PDF_PAGE_MARGIN_MM * 2);
+	      const printableHeightMm = PDF_PAGE_HEIGHT_MM - (PDF_PAGE_MARGIN_MM * 2);
+	      const rootWidthPx = root.getBoundingClientRect().width || root.offsetWidth || 760;
+	      const pageHeightPx = rootWidthPx * (printableHeightMm / printableWidthMm);
+	      const totalHeightPx = Math.max(root.scrollHeight, root.offsetHeight, pageHeightPx);
+	      const pageCount = Math.max(1, Math.ceil(totalHeightPx / pageHeightPx));
+	      const fullPdfHeightPx = pageCount * pageHeightPx;
+
+	      root.style.minHeight = `${fullPdfHeightPx}px`;
+	      pageLayer.style.height = `${fullPdfHeightPx}px`;
+
+	      for (let pageIndex = 0; pageIndex < pageCount; pageIndex += 1) {
+	        const pageWatermark = document.createElement('div');
+	        pageWatermark.className = 'pdf-page-watermark';
+	        pageWatermark.style.top = `${pageIndex * pageHeightPx}px`;
+	        pageWatermark.style.height = `${pageHeightPx}px`;
+	        pageLayer.appendChild(pageWatermark);
+	      }
+
+	      root.prepend(pageLayer);
+	    }
+
     function addRow(item = ['', '', 'Nos', '', fixedGstRate]) {
       const tr = document.createElement('tr');
       tr.innerHTML = `
@@ -2237,6 +2319,7 @@ Previous Balance: 0`;
 	      const pdfHost = document.createElement('div');
 	      const pdfInvoice = invoice.cloneNode(true);
 	      pdfInvoice.classList.add('pdf-mode');
+	      syncFormValuesToClone(invoice, pdfInvoice);
 
 	      pdfHost.style.position = 'fixed';
 	      // Keep the render target inside the viewport; extreme offscreen positions can create huge blank areas in html2canvas.
@@ -2253,10 +2336,11 @@ Previous Balance: 0`;
 	      try {
 	        // Make form fields print-safe (textarea/input/select often get clipped in PDF renderers)
 	        freezeFieldsForPdf(pdfInvoice);
+	        addPdfPageWatermarks(pdfInvoice);
 
 	        const worker = window.html2pdf()
 	          .set({
-	            margin: [6, 6, 6, 6],
+	            margin: [PDF_PAGE_MARGIN_MM, PDF_PAGE_MARGIN_MM, PDF_PAGE_MARGIN_MM, PDF_PAGE_MARGIN_MM],
 	            image: { type: 'jpeg', quality: 0.98 },
 	            html2canvas: { scale: 2, useCORS: true, backgroundColor: '#ffffff', scrollX: 0, scrollY: 0 },
 	            jsPDF: { unit: 'mm', format: 'a4', orientation: 'p' }
